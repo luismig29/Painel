@@ -18,27 +18,35 @@ svg{width:100%;height:140px}
 .x{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
 td,th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);font-weight:400}th{color:var(--mute)}td:first-child,th:first-child{text-align:left}
 .bar{display:grid;grid-template-columns:minmax(110px,40%) 1fr 48px;gap:8px;align-items:center;margin:5px 0}.bar i{display:block;height:9px;background:var(--up);border-radius:2px}
+button.t{font:inherit;color:inherit;text-align:left;cursor:pointer}button.t[aria-pressed=true]{border:2px solid var(--ink)}#top h2{margin:14px 0 4px}
 .u{color:var(--up)}.d{color:var(--down)}
 @media(min-width:900px){main{max-width:1280px;grid-template-columns:1fr 1fr;align-items:start}header,main>section:first-of-type{grid-column:1/-1}}
 </style></head><body><main>
 <header><h1>Painel de mercado</h1><p id="src" role="status"></p></header>
 <section><h2 id="st">S&amp;P 500</h2><svg id="spy" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Evolução do índice"></svg></section>
-<section><h2>Saúde dos setores</h2><p>Percentagem de ações acima da média de 50 dias</p><div class="g" id="h"></div></section>
+<section><h2>Saúde dos setores</h2><p>Percentagem de ações acima da média de 50 dias</p><p>Toca num setor para ver as 3 ações mais fortes.</p><div class="g" id="h"></div><div id="top" aria-live="polite"></div></section>
 <section><h2>ETFs setoriais</h2><div class="x"><table id="e"></table></div></section>
 <section><h2>Indústrias mais fortes</h2><p>Percentagem de ações acima da média de 50 dias</p><div id="i"></div></section>
 <section><h2>Ações em destaque</h2><p>Retorno a 3 meses face ao SPY, nas melhores indústrias</p><div class="x"><table id="p"></table></div></section>
 </main><script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const pc=v=>`<td class="${v<0?'d':'u'}">${v>0?'+':''}${(+v).toFixed(1)}%</td>`;
+let setores=[],sel='';
+function pick(n){const s=setores.find(x=>x.nome===n);if(!s)return;sel=n;
+document.querySelectorAll('#h button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===n));
+const l=s.top||[];
+$('top').innerHTML=`<h2>${esc(n)}</h2>`+(l.length?'<div class="x"><table><tr><th>Ação</th><th>Preço (USD)</th><th>3 m vs SPY</th><th>1 mês</th></tr>'+l.map(x=>`<tr><td><b>${esc(x.ticker)}</b><br>${esc(String(x.nome).slice(0,22))}</td><td>${(+x.preco).toFixed(2)}</td>${pc(x.rel)}${pc(x.m1)}</tr>`).join('')+'</table></div><p>Escolhidas só pela força recente do preço. Não é uma recomendação de compra.</p>':'<p>Sem ações para mostrar neste setor.</p>');
+$('top').scrollIntoView({block:'nearest'})}
+$('h').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.s)};
 function show(d,msg){
 const a=d.spy.map(Number),lo=Math.min(...a),hi=Math.max(...a);
-const h=d.setores.slice().sort((x,y)=>y.pct-x.pct).map(x=>`<div class="t" style="background:color-mix(in srgb,var(--${x.pct>=50?'up':'down'}) ${Math.min(45,Math.round(Math.abs(x.pct-50)*1.3+6))}%,transparent)">${esc(x.nome)}<b>${+x.pct}%</b></div>`).join('');
+const h=d.setores.slice().sort((x,y)=>y.pct-x.pct).map(x=>`<button type="button" class="t" data-s="${esc(x.nome)}" aria-pressed="false" style="background:color-mix(in srgb,var(--${x.pct>=50?'up':'down'}) ${Math.min(45,Math.round(Math.abs(x.pct-50)*1.3+6))}%,transparent)">${esc(x.nome)}<b>${+x.pct}%</b></button>`).join('');
 const e='<tr><th>ETF</th><th>1 dia</th><th>1 semana</th><th>1 mês</th><th>3 meses</th></tr>'+d.etfs.slice().sort((x,y)=>y.m1-x.m1).map(x=>`<tr><td>${esc(x.ticker)}</td>${pc(x.d1)}${pc(x.s1)}${pc(x.m1)}${pc(x.m3)}</tr>`).join('');
 const i=d.industrias.map(x=>`<div class="bar"><span>${esc(x.nome)}</span><span><i style="width:${+x.pct}%"></i></span><span>${+x.pct}%</span></div>`).join('');
 const p='<tr><th>Ação</th><th>Indústria</th><th>vs SPY</th><th>1 mês</th></tr>'+d.acoes.map(x=>`<tr><td>${esc(x.ticker)}</td><td>${esc(x.industria)}</td>${pc(x.rel)}${pc(x.m1)}</tr>`).join('');
 $('spy').innerHTML=`<polyline fill="none" stroke="var(--up)" stroke-width="2" vector-effect="non-scaling-stroke" points="${a.map((v,k)=>k*600/(a.length-1)+','+(132-(v-lo)/(hi-lo||1)*124)).join(' ')}"/>`;
 $('st').textContent='S&P 500 (SPY), 6 meses: '+((a.at(-1)/a[0]-1)*100).toFixed(1)+'%';
-$('h').innerHTML=h;$('e').innerHTML=e;$('i').innerHTML=i;$('p').innerHTML=p;$('src').textContent=msg}
+$('h').innerHTML=h;setores=d.setores;pick(sel);$('e').innerHTML=e;$('i').innerHTML=i;$('p').innerHTML=p;$('src').textContent=msg}
 async function load(){try{const r=await fetch('dados.json',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();show(d,'Dados de fecho de '+d.data+' (Yahoo Finance)')}catch(x){$('src').textContent='Não consegui obter os dados. Verifica a ligação e volta a abrir a app.'}}
 load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
